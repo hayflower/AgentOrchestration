@@ -2,7 +2,7 @@
 
 import os
 import json
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 
 class Config:
@@ -49,6 +49,43 @@ class Config:
 
     def to_dict(self) -> Dict:
         return self._data
+
+    def validate_storage_baseline(self) -> Dict[str, List[str]]:
+        """Validate baseline security policy for configured storage buckets.
+
+        Required per bucket:
+        - encryption: truthy
+        - public_access_block: truthy
+        - versioning: truthy
+        - lifecycle_days: positive integer
+        """
+        buckets = self.get("storage.buckets", {})
+        failures: Dict[str, List[str]] = {}
+
+        if not isinstance(buckets, dict):
+            return {"storage.buckets": ["must be a mapping of bucket_name -> settings"]}
+
+        for bucket_name, settings in buckets.items():
+            missing: List[str] = []
+            if not isinstance(settings, dict):
+                failures[bucket_name] = ["bucket settings must be a dictionary"]
+                continue
+
+            if not settings.get("encryption"):
+                missing.append("encryption")
+            if not settings.get("public_access_block"):
+                missing.append("public_access_block")
+            if not settings.get("versioning"):
+                missing.append("versioning")
+
+            lifecycle_days = settings.get("lifecycle_days")
+            if not isinstance(lifecycle_days, int) or lifecycle_days <= 0:
+                missing.append("lifecycle_days")
+
+            if missing:
+                failures[bucket_name] = missing
+
+        return failures
 
 # 2019-03-14T15:29:32 update
 

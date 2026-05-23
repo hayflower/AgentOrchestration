@@ -135,3 +135,38 @@ class TestConfig:
 # 2026-02-11T19:28:37 update
 
 # 2026-04-17T10:00:53 update
+
+
+    def test_validate_storage_baseline_accepts_compliant_buckets(self):
+        config = Config()
+        config.set("storage.buckets", {
+            "logs": {
+                "encryption": True,
+                "public_access_block": True,
+                "versioning": True,
+                "lifecycle_days": 30,
+            },
+            "artifacts": {
+                "encryption": "AES256",
+                "public_access_block": True,
+                "versioning": True,
+                "lifecycle_days": 90,
+            },
+        })
+
+        assert config.validate_storage_baseline() == {}
+
+    def test_validate_storage_baseline_flags_missing_policy_fields(self):
+        config = Config()
+        config.set("storage.buckets", {
+            "exports": {
+                "encryption": False,
+                "public_access_block": True,
+                "versioning": False,
+                "lifecycle_days": 0,
+            }
+        })
+
+        failures = config.validate_storage_baseline()
+        assert "exports" in failures
+        assert set(failures["exports"]) == {"encryption", "versioning", "lifecycle_days"}
