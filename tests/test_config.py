@@ -32,6 +32,24 @@ class TestConfig:
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
 
+    def test_set_deep_copies_nested_dict_values(self):
+        config = Config()
+        external = {"db": {"host": "localhost", "opts": {"pool": 5}}}
+
+        config.set("service", external)
+        external["db"]["opts"]["pool"] = 99
+
+        assert config.get("service.db.opts.pool") == 5
+
+    def test_to_dict_returns_isolated_copy(self):
+        config = Config()
+        config.set("service.db.host", "localhost")
+
+        snapshot = config.to_dict()
+        snapshot["service"]["db"]["host"] = "evil"
+
+        assert config.get("service.db.host") == "localhost"
+
 # 2019-02-01T18:58:35 update
 
 # 2019-07-31T13:45:15 update
