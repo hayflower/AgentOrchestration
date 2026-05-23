@@ -24,6 +24,16 @@ class TestMetricsCollector:
         assert snapshot["histograms"]["response.time"]["count"] == 2
         assert snapshot["histograms"]["response.time"]["avg"] == 1.0
 
+    @pytest.mark.parametrize("bad_value", [None, "fast"])
+    def test_observe_rejects_non_numeric_values(self, bad_value):
+        with pytest.raises(TypeError, match="must be numeric"):
+            self.metrics.observe("response.time", bad_value)
+
+    @pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+    def test_observe_rejects_non_finite_values(self, bad_value):
+        with pytest.raises(ValueError, match="must be finite"):
+            self.metrics.observe("response.time", bad_value)
+
     def test_timer(self):
         self.metrics.start_timer("operation")
         import time

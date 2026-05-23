@@ -1,5 +1,6 @@
 """Metrics collection and reporting."""
 
+import math
 import time
 from collections import defaultdict
 from typing import Dict, List
@@ -23,6 +24,11 @@ class MetricsCollector:
             self._gauges[metric] = value
 
     def observe(self, metric: str, value: float) -> None:
+        if not isinstance(value, (int, float)):
+            raise TypeError(f"Observation value for {metric} must be numeric")
+        value = float(value)
+        if not math.isfinite(value):
+            raise ValueError(f"Observation value for {metric} must be finite")
         with self._lock:
             self._histograms[metric].append(value)
 
