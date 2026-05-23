@@ -36,6 +36,29 @@ class TestTaskScheduler:
         task = asyncio.run(self.scheduler.dequeue())
         assert self.scheduler.fail(task["id"])
 
+    def test_defer_runs_during_dependency_outage(self):
+        self.scheduler.set_dependency_health(False, reason="db_down")
+
+        with pytest.raises(RuntimeError, match="dependency_outage"):
+            self.scheduler.enqueue({"type": "test", "payload": {}})
+
+        audit_log = self.scheduler.get_audit_log()
+        assert any(
+            entry["event"] == "enqueue_deferred"
+            and entry["reason"] == "dependency_outage"
+            and entry["task_type"] == "test"
+            for entry in audit_log
+        )
+
+    def test_resume_after_dependency_health_recovers(self):
+        self.scheduler.set_dependency_health(False, reason="api_unavailable")
+        with pytest.raises(RuntimeError):
+            self.scheduler.enqueue({"type": "test"})
+
+        self.scheduler.set_dependency_health(True, reason="recovered")
+        task_id = self.scheduler.enqueue({"type": "test"})
+        assert task_id
+
 # 2019-01-09T19:07:03 update
 
 # 2019-02-18T12:30:02 update

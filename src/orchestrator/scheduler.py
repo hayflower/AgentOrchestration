@@ -3,7 +3,7 @@
 import asyncio
 import heapq
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
 
@@ -36,8 +36,33 @@ class TaskScheduler:
         self._scheduled: Dict[str, float] = {}
         self._in_flight: Dict[str, Dict] = {}
         self._max_retries = 3
+        self._dependency_healthy = True
+        self._audit_log: List[Dict[str, Any]] = []
+
+
+    def set_dependency_health(self, healthy: bool, reason: Optional[str] = None) -> None:
+        self._dependency_healthy = healthy
+        self._audit_log.append({
+            "event": "dependency_health_changed",
+            "healthy": healthy,
+            "reason": reason or "manual_update",
+            "timestamp": time.time(),
+        })
+
+    def get_audit_log(self) -> List[Dict[str, Any]]:
+        return list(self._audit_log)
 
     def enqueue(self, task: Dict, queue: str = "default", priority: int = 0) -> str:
+        if not self._dependency_healthy:
+            self._audit_log.append({
+                "event": "enqueue_deferred",
+                "queue": queue,
+                "reason": "dependency_outage",
+                "task_type": task.get("type"),
+                "timestamp": time.time(),
+            })
+            raise RuntimeError("dependency_outage: scheduler health gate is closed")
+
         task_id = str(uuid4())
         task["id"] = task_id
         task["enqueued_at"] = time.time()
