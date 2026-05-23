@@ -38,6 +38,13 @@ class MetricsCollector:
                 return duration
         return 0.0
 
+    def reset(self) -> None:
+        with self._lock:
+            self._counters.clear()
+            self._gauges.clear()
+            self._histograms.clear()
+            self._timers.clear()
+
     def snapshot(self) -> Dict:
         with self._lock:
             return {
