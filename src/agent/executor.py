@@ -7,8 +7,9 @@ from uuid import uuid4
 
 
 class AgentExecutor:
-    def __init__(self, max_concurrent: int = 5):
+    def __init__(self, max_concurrent: int = 5, max_results: int = 1000):
         self.max_concurrent = max_concurrent
+        self.max_results = max_results
         self._semaphore = asyncio.Semaphore(max_concurrent)
         self._active_tasks: Dict[str, asyncio.Task] = {}
         self._results: Dict[str, Any] = {}
@@ -22,9 +23,9 @@ class AgentExecutor:
             self._active_tasks[execution_id] = task_obj
             try:
                 result = await task_obj
-                self._results[execution_id] = result
+                self._store_result(execution_id, result)
             except Exception as e:
-                self._results[execution_id] = {"error": str(e)}
+                self._store_result(execution_id, {"error": str(e)})
             finally:
                 self._active_tasks.pop(execution_id, None)
         return execution_id
@@ -41,6 +42,15 @@ class AgentExecutor:
             "duration": duration,
             "timestamp": time.time(),
         }
+
+    def _store_result(self, execution_id: str, result: Any) -> None:
+        self._results[execution_id] = result
+        if self.max_results <= 0:
+            self._results.clear()
+            return
+        while len(self._results) > self.max_results:
+            oldest_execution_id = next(iter(self._results))
+            self._results.pop(oldest_execution_id, None)
 
     def get_result(self, execution_id: str) -> Optional[Any]:
         return self._results.get(execution_id)
